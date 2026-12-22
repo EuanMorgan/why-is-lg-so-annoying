@@ -6,7 +6,7 @@
   <string>com.euan.charger-watch</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/euanmorgan/Dev/personal/life/charger-watch</string>
+    <string>/Users/euanmorgan/Dev/personal/why-is-lg-so-annoying/charger-watch</string>
   </array>
   <key>StartInterval</key>
   <integer>120</integer>

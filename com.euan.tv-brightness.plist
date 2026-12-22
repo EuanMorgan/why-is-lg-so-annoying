@@ -6,7 +6,7 @@
   <string>com.euan.tv-brightness</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/Users/euanmorgan/Dev/personal/life/tv-brightness</string>
+    <string>/Users/euanmorgan/Dev/personal/why-is-lg-so-annoying/tv-brightness</string>
   </array>
   <key>StartInterval</key>
   <integer>60</integer>
