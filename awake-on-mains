@@ -1,0 +1,15 @@
+#!/bin/sh
+# usage: awake-on-mains
+# Keeps the Mac awake, lid open or shut, only while it is on mains power with a healthy battery.
+# Agents keep running on power, and an unplugged Mac sleeps instead of draining flat. Runs as root
+# every 30 seconds from /usr/local/sbin, because only root can change the setting.
+MIN_PERCENT=15
+
+battery=$(pmset -g batt)
+percent=$(printf '%s\n' "$battery" | sed -n 's/.*[^0-9]\([0-9]*\)%;.*/\1/p')
+case $battery in
+  *"'AC Power'"*) [ "${percent:-0}" -ge "$MIN_PERCENT" ] && want=1 || want=0 ;;
+  *) want=0 ;;
+esac
+
+[ "$(pmset -g | awk '$1 == "SleepDisabled" {print $2}')" = "$want" ] || pmset -a disablesleep "$want"

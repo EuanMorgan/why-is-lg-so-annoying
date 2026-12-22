@@ -1,0 +1,56 @@
+#!/bin/sh
+# usage: tv-brightness [0-100 | dim | bright]
+# dim and bright apply the full night or day setup at once. With no argument, applies the scheduled level: DAY_LEVEL by day, fading to
+# NIGHT_LEVEL between RAMP_STARTS and RAMP_ENDS. Blue light reduction is on from RAMP_STARTS until
+# DAY_STARTS. Audio moves from optical to the TV speakers at RAMP_ENDS and back at SPEAKERS_RETURN,
+# kept late because the TV is often left on overnight and the speakers' volume can't be set from here.
+# Times are whole hours; the fade must not cross midnight.
+DAY_LEVEL=90
+NIGHT_LEVEL=0
+RAMP_STARTS=23
+RAMP_ENDS=23
+DAY_STARTS=10
+SPEAKERS_RETURN=11
+
+tv() {
+  "$HOME/.local/bin/uvx" --from bscpylgtv==0.5.4 bscpylgtvcommand --log ERROR -m "$(dirname "$0")/pico-tv/manifest.json" \
+    -p "$HOME/.tv-brightness-key.sqlite" LGwebOSTV.local "$@"
+}
+
+case "$1" in
+  dim) tv set_settings picture "{\"backlight\": $NIGHT_LEVEL, \"eyeComfortMode\": \"on\"}" , change_sound_output tv_speaker; exit ;;
+  bright) tv set_settings picture "{\"backlight\": $DAY_LEVEL, \"eyeComfortMode\": \"off\"}" , change_sound_output external_optical; exit ;;
+  ?*) tv set_settings picture "{\"backlight\": $1}"; exit ;;
+esac
+
+now=$(( $(date +%-H) * 60 + $(date +%-M) ))
+ramp_start=$((RAMP_STARTS * 60))
+ramp_end=$((RAMP_ENDS * 60))
+if [ "$now" -ge "$ramp_end" ] || [ "$now" -lt $((DAY_STARTS * 60)) ]; then
+  level=$NIGHT_LEVEL blue=on
+elif [ "$now" -ge "$ramp_start" ]; then
+  level=$(( DAY_LEVEL - (DAY_LEVEL - NIGHT_LEVEL) * (now - ramp_start) / (ramp_end - ramp_start) ))
+  blue=on
+else
+  level=$DAY_LEVEL blue=off
+fi
+sound=external_optical
+if [ "$now" -ge "$ramp_end" ] || [ "$now" -lt $((SPEAKERS_RETURN * 60)) ]; then
+  sound=tv_speaker
+fi
+
+# Only touch the TV when the target or input changes, so manual tweaks stick
+# outside the fade. Input matters because LG keeps picture settings per input.
+input=$(tv get_input 2>/dev/null) || exit 0
+state="$HOME/.tv-brightness-applied"
+last=$(cat "$state" 2>/dev/null)
+target="$level $blue $sound $input"
+[ "$last" = "$target" ] && exit 0
+set -- $last
+picture="\"backlight\": $level"
+[ "$2" = "$blue" ] && [ "$4" = "$input" ] || picture="$picture, \"eyeComfortMode\": \"$blue\""
+if [ "$3" = "$sound" ]; then
+  tv set_settings picture "{$picture}"
+else
+  tv set_settings picture "{$picture}" , change_sound_output "$sound"
+fi && echo "$target" > "$state"

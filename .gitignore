@@ -1,0 +1,6 @@
+secrets.py
+tv_key.txt
+.DS_Store
+
+# Contains personal details
+pico-backup/

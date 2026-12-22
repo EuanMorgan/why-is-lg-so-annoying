@@ -1,0 +1,33 @@
+#!/bin/sh
+# usage: charger-watch
+# Shows a notification when the Mac is plugged in but short of power. A charger that falls back to
+# a 5 V trickle lets the battery run flat, and macOS then slows the whole Mac down. The only other
+# warning is "Slow Charger" in the battery menu.
+MIN_WATTS=${MIN_WATTS:-45}
+MIN_PERCENT=${MIN_PERCENT:-15}
+REPEAT_AFTER=${REPEAT_AFTER:-900}
+last_alert=${TMPDIR:-/tmp}/charger-watch.last-alert
+
+battery=$(pmset -g batt)
+case $battery in
+  *"'AC Power'"*) ;;
+  *) rm -f "$last_alert"; exit ;;
+esac
+
+watts=$(pmset -g ac | sed -n 's/.*Wattage = \([0-9]*\)W.*/\1/p')
+percent=$(printf '%s\n' "$battery" | sed -n 's/.*[^0-9]\([0-9]*\)%;.*/\1/p')
+# ioreg prints a draining battery's current as an unsigned 64-bit number, 20 digits long.
+amps=$(ioreg -rn AppleSmartBattery -w0 | sed -n 's/.*"Amperage" = \([0-9]*\)$/\1/p')
+
+if [ "${watts:-0}" -lt "$MIN_WATTS" ]; then
+  problem="The charger reports ${watts:-0} W. Unplug it at the wall end and plug it back in."
+elif [ "${percent:-100}" -lt "$MIN_PERCENT" ] && [ ${#amps} -gt 10 ]; then
+  problem="The battery is at $percent% and still draining while plugged in. Pause heavy work."
+else
+  rm -f "$last_alert"; exit
+fi
+
+now=$(date +%s)
+[ $((now - $(cat "$last_alert" 2>/dev/null || echo 0))) -lt "$REPEAT_AFTER" ] && exit
+osascript -e "display notification \"$problem\" with title \"Mac is short of power\" sound name \"Basso\""
+echo "$now" > "$last_alert"
